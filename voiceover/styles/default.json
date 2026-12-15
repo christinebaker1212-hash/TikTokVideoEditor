@@ -18,7 +18,7 @@
   },
   "layout": {
     "gameplay": {
-      "mode": "band",
+      "mode": "full",
       "band_height": 0.42,
       "band_y": 0.45,
       "background": "blur",
@@ -26,22 +26,20 @@
       "corner_radius": 28,
       "border": 0,
       "border_color": "#FFFFFF",
-      "follow": true,
-      "keep_both": true,
-      "follow_margin": 0.04,
-      "framing": "lock"
+      "zoom": 1.0,
+      "auto_place": true
     },
     "irl": {
       "mode": "full"
     }
   },
   "motion": {
-    "push_prob": 0.65,
-    "push_amount": 0.07,
-    "pull_out_share": 0.3,
+    "push_prob": 0.0,
+    "push_amount": 0.05,
+    "pull_out_share": 0.0,
     "punch_zoom": 1.18,
     "punch_time": 0.1,
-    "split_zoom": 1.22,
+    "split_zoom": 1.0,
     "max_zoom": 2.5
   },
   "transitions": {

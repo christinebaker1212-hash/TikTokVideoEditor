@@ -4,8 +4,6 @@ Give it your narration recording, the script, and a folder of clips with descrip
 It writes a 1080×1920 MP4 where the cuts follow your voice. Add captions in TikTok
 afterwards.
 
-This is separate from the Combo Editor (the Rust program in the repository root).
-
 ## What it does
 
 1. **Narration**: transcribes your recording with word timestamps (Whisper, on CPU) and
@@ -19,12 +17,13 @@ This is separate from the Combo Editor (the Rust program in the repository root)
    style's pace, always cutting on a word. It picks the most active stretch of each clip,
    adds slow push-ins, punch-in zooms on `*emphasised*` words, and transitions. The result
    is `work/plan.json`, which can be edited by hand.
-4. **Render**: frames the shots. Landscape gameplay is either
-   - a full-height vertical crop placed once per shot on the fighters and held still (the
-     style's `framing: lock`). Each gameplay clip is tracked by camera-compensated motion
-     and colour to find the fighters. If they stand too far apart for a vertical crop, the
-     shot zooms out just enough to fit both (`keep_both`), still without moving; or
-   - a rounded band over a blurred copy of itself (`mode: band`).
+4. **Render**: frames the shots. Every gameplay shot uses the same zoom level (the style's
+   `layout.gameplay.zoom`; 1 is a full-height vertical crop). The crop's position is chosen
+   once per shot, where the clip has the most action (colourful, moving pixels), and it
+   doesn't move during the shot. Zoom only changes where something asks for it: an
+   `*emphasised*` word, a zoom keyframe in the plan, or a style setting (`push_prob`,
+   `split_zoom`). A band layout (`mode: band`: gameplay in a rounded strip over a blurred
+   copy of itself) is also available.
 
    Real-life clips fill the screen.
 
@@ -110,8 +109,8 @@ The title font is Anton (SIL Open Font License, `fonts/OFL.txt`).
 | `src_in` | where in the clip the shot starts (seconds) |
 | `speed` | 1 = normal, 0.5 = slow motion, 0 = freeze frame at `src_in` |
 | `layout` | `band` (gameplay strip over blur) or `full` |
-| `focus` | `"auto"` frames the fighters (once per shot, held still); `[x, y]` in 0–1 clip coordinates, or keyframes `[[t, x, y], ...]` to pan |
-| `zoom` | keyframes `[[t, zoom], ...]` relative to the shot start; 1 = framed to fit |
+| `focus` | `"auto"`: placed on the action once per shot; `[x, y]` in 0–1 clip coordinates, or keyframes `[[t, x, y], ...]` to pan |
+| `zoom` | keyframes `[[t, zoom], ...]` relative to the shot start, multiplying the style's gameplay zoom; 1 = the house zoom |
 | `transition` | how this shot comes in: `cut`, `flash`, `whip`, `pop`, `fade` |
 | `marks` | callouts in 0–1 clip coordinates, `at`/`until` in shot seconds: `{"type":"circle","x":..,"y":..,"r":..}`, `{"type":"arrow","from":[x,y],"to":[x,y]}`, `{"type":"box","x","y","w","h"}`, `{"type":"spotlight","x","y","r","dim":0.6}` |
 | `clip_volume_db` | game or clip sound under the voice (`-60` mutes it) |

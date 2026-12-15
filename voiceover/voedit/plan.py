@@ -211,15 +211,17 @@ def build_plan(transcript: dict, catalog: dict, style: dict, seed: int = 7) -> d
             if clip["height"] > clip["width"]:
                 mode = "full"
             focus = [0.5, 0.5]
-            if clip.get("track") and layout.get("follow", False):
+            if clip.get("action") and layout.get("auto_place", True):
                 focus = "auto"
+            # zoom stays at the style's level unless a setting asks for a change
             z0 = 1.0
-            if continuing and prev is not None:
-                z0 = 1.0 if prev["zoom"][0][1] > 1.05 else motion.get("split_zoom", 1.22)
+            split = motion.get("split_zoom", 1.0)
+            if continuing and prev is not None and abs(split - 1) > 1e-3:
+                z0 = 1.0 if prev["zoom"][0][1] > 1.0 + 1e-3 else split
             push = 0.0
-            if clip.get("image") or rng.random() < motion.get("push_prob", 0.6):
-                push = motion.get("push_amount", 0.07) * (length / max(med, 0.1)) ** 0.5
-                if rng.random() < motion.get("pull_out_share", 0.3) and not continuing:
+            if rng.random() < motion.get("push_prob", 0.0):
+                push = motion.get("push_amount", 0.05) * (length / max(med, 0.1)) ** 0.5
+                if rng.random() < motion.get("pull_out_share", 0.0) and not continuing:
                     z0, push = z0 * (1 + push), -push / (1 + push)
             emph = [w["start"] - pos - 0.02 for w in words
                     if w["emph"] and pos <= w["start"] < pos + length]

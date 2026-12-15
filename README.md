@@ -11,9 +11,6 @@ UI elements are cut from the UI recording and laid on top with feathered edges a
 adjustable opacity. You can add background music with fades, and the result exports as one
 H.264/AAC file.
 
-> **Also in this repository:** [`voiceover/`](voiceover/README.md) automatically edits
-> voiceover-driven TikToks (narration + script + named clips → styled vertical video).
-
 ## Download
 
 Get **`ComboEditor-<version>-win64.zip`** from the repository's
