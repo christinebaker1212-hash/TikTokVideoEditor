@@ -1,0 +1,74 @@
+{
+  "name": "default",
+  "description": "Starting point for gameplay analysis with voiceover. Replace with a style built from your reference videos.",
+  "fps": 30,
+  "resolution": [1080, 1920],
+  "narration": {
+    "max_pause": 0.25
+  },
+  "pacing": {
+    "median_shot": 2.2,
+    "min_shot": 0.8,
+    "max_shot": 4.5,
+    "cut_lead": 0.04,
+    "stay_on_clip": 0.5
+  },
+  "layout": {
+    "gameplay": {
+      "mode": "band",
+      "band_height": 0.42,
+      "band_y": 0.45,
+      "background": "blur",
+      "bg_dim": 0.45,
+      "corner_radius": 28,
+      "border": 0,
+      "border_color": "#FFFFFF"
+    },
+    "irl": {
+      "mode": "full"
+    }
+  },
+  "motion": {
+    "push_prob": 0.65,
+    "push_amount": 0.07,
+    "pull_out_share": 0.3,
+    "punch_zoom": 1.18,
+    "punch_time": 0.1,
+    "split_zoom": 1.22,
+    "max_zoom": 2.5
+  },
+  "transitions": {
+    "cut": 0.7,
+    "flash": 0.1,
+    "whip": 0.1,
+    "pop": 0.1,
+    "fade": 0.0
+  },
+  "grade": {
+    "match_strength": 0.5,
+    "target_saturation": 0.42,
+    "target_contrast": 0.24,
+    "target_luma": 0.45,
+    "contrast": 1.06,
+    "saturation": 1.12,
+    "brightness": 0.0,
+    "gamma": 1.0,
+    "vignette": 0.25,
+    "sharpen": 0.4,
+    "lut": null
+  },
+  "marks": {
+    "color": "#FFD60A",
+    "thickness": 8,
+    "draw_time": 0.25
+  },
+  "audio": {
+    "clip_volume_db": {"gameplay": -20, "irl": -24},
+    "music_db": -17,
+    "duck_db": -9,
+    "music_fade_in": 0.5,
+    "music_fade_out": 1.5,
+    "loudness": -14
+  },
+  "tail": 0.4
+}

@@ -1,0 +1,7 @@
+__pycache__/
+projects/
+*.mp4
+*.mov
+*.m4a
+*.wav
+*.mp3
