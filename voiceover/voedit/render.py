@@ -410,6 +410,7 @@ class Compositor:
         self.style, self.W, self.H, self.clips = style, W, H, clips
         self.scale = W / 1080
         self._follow: dict = {}
+        self._locks: dict = {}
 
     def follow(self, clip: dict):
         if clip["id"] not in self._follow:
@@ -418,27 +419,49 @@ class Compositor:
             self._follow[clip["id"]] = Follow(tr, lay.get("follow_smoothing", 0.35)) if tr else None
         return self._follow[clip["id"]]
 
+    def locked(self, shot: dict, clip: dict) -> tuple[float, float, float, float] | None:
+        """One framing for the whole shot from the action track: centre x/y, left, right."""
+        key = (shot["clip"], shot["start"], shot["src_in"])
+        if key not in self._locks:
+            tr = clip.get("track")
+            res = None
+            if tr and tr.get("left"):
+                fps = tr["fps"]
+                speed = float(shot.get("speed", 1.0))
+                span = (shot["end"] - shot["start"]) * (speed if speed > 0 else 0.0)
+                i0 = int(shot["src_in"] * fps)
+                i1 = max(i0 + 1, int(np.ceil((shot["src_in"] + span) * fps)) + 1)
+                sl = slice(min(i0, len(tr["left"]) - 1), min(i1, len(tr["left"])))
+                left, right = np.array(tr["left"][sl]), np.array(tr["right"][sl])
+                top, bottom = np.array(tr["top"][sl]), np.array(tr["bottom"][sl])
+                res = (float(np.median((left + right) / 2)), float(np.median((top + bottom) / 2)),
+                       float(np.percentile(left, 10)), float(np.percentile(right, 90)))
+            self._locks[key] = res
+        return self._locks[key]
+
     def camera(self, shot: dict, clip: dict, t: float, sw: int, sh: int, rw: int, rh: int,
                extra_zoom: float) -> tuple[float, float, float]:
         """zoom, focus x, focus y for this frame of the shot."""
         zoom = interp_keys(shot.get("zoom") or [[0, 1.0]], t)[0] * extra_zoom
         focus = shot.get("focus")
-        fol = self.follow(clip) if focus == "auto" else None
-        if fol is None:
+        lay = self.style["layout"].get("gameplay", {})
+        if focus != "auto" or not clip.get("track"):
             fx, fy = interp_keys(focus_keys(None if focus == "auto" else focus), t)
             return zoom, fx, fy
-        speed = float(shot.get("speed", 1.0))
-        ts = shot["src_in"] + (t * speed if speed > 0 else 0.0)
-        cx, cy, left, right = fol.at(ts)
-        lay = self.style["layout"].get("gameplay", {})
+        if lay.get("framing", "lock") == "follow":
+            speed = float(shot.get("speed", 1.0))
+            ts = shot["src_in"] + (t * speed if speed > 0 else 0.0)
+            cx, cy, left, right = self.follow(clip).at(ts)
+        else:
+            cx, cy, left, right = self.locked(shot, clip)
         margin = lay.get("follow_margin", 0.04)
         bw, _ = cover_size(sw, sh, rw, rh)
         if lay.get("keep_both", True):
             fit = bw / max(1.0, (right - left + 2 * margin) * sw)
             zoom *= max(min_zoom(sw, sh, rw, rh), min(1.0, fit))
-            half = min(bw / max(zoom, 1e-6), sw) / 2 / sw
-            lo, hi = right + margin - half, left - margin + half
-            cx = min(max(cx, lo), hi) if lo <= hi else (left + right) / 2
+        half = min(bw / max(zoom, 1e-6), sw) / 2 / sw
+        lo, hi = right + margin - half, left - margin + half
+        cx = min(max(cx, lo), hi) if lo <= hi else (left + right) / 2
         return zoom, cx, cy
 
     def frame(self, src: np.ndarray, shot: dict, t: float, extra_zoom: float = 1.0) -> np.ndarray:

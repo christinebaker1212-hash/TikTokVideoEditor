@@ -1,6 +1,6 @@
 {
   "name": "main",
-  "description": "Street Fighter teaching TikToks: full-screen vertical gameplay that follows the fighters, fast hard cuts (~1.3 s), real-life B-roll, memes and screenshots full screen, bold condensed section titles, natural colour. Built from 4 reference videos, tuned by eye.",
+  "description": "Street Fighter teaching TikToks: full-screen vertical gameplay, framed once per shot on the fighters and held still, fast hard cuts (~1.3 s), real-life B-roll, memes and screenshots full screen, bold condensed section titles, natural colour. Built from 4 reference videos, tuned by eye.",
   "fps": 30,
   "resolution": [
     1080,
@@ -29,15 +29,15 @@
       "follow": true,
       "keep_both": true,
       "follow_margin": 0.05,
-      "follow_smoothing": 0.35
+      "framing": "lock"
     },
     "irl": {
       "mode": "full"
     }
   },
   "motion": {
-    "push_prob": 0.15,
-    "push_amount": 0.04,
+    "push_prob": 0.0,
+    "push_amount": 0.0,
     "pull_out_share": 0.2,
     "punch_zoom": 1.15,
     "punch_time": 0.1,

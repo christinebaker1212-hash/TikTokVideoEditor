@@ -2,7 +2,10 @@
   "name": "default",
   "description": "Starting point for gameplay analysis with voiceover. Replace with a style built from your reference videos.",
   "fps": 30,
-  "resolution": [1080, 1920],
+  "resolution": [
+    1080,
+    1920
+  ],
   "narration": {
     "max_pause": 0.25
   },
@@ -26,7 +29,7 @@
       "follow": true,
       "keep_both": true,
       "follow_margin": 0.04,
-      "follow_smoothing": 0.35
+      "framing": "lock"
     },
     "irl": {
       "mode": "full"
@@ -80,7 +83,10 @@
     "draw_time": 0.25
   },
   "audio": {
-    "clip_volume_db": {"gameplay": -20, "irl": -24},
+    "clip_volume_db": {
+      "gameplay": -20,
+      "irl": -24
+    },
     "music_db": -17,
     "duck_db": -9,
     "music_fade_in": 0.5,

@@ -20,9 +20,10 @@ This is separate from the Combo Editor (the Rust program in the repository root)
    adds slow push-ins, punch-in zooms on `*emphasised*` words, and transitions. The result
    is `work/plan.json`, which can be edited by hand.
 4. **Render**: frames the shots. Landscape gameplay is either
-   - a full-height vertical crop that follows the fighters (the style's `follow`). Each
-     gameplay clip is tracked by camera-compensated motion and colour, as in the Combo
-     Editor, and the crop zooms out just enough to keep both fighters in frame; or
+   - a full-height vertical crop placed once per shot on the fighters and held still (the
+     style's `framing: lock`). Each gameplay clip is tracked by camera-compensated motion
+     and colour to find the fighters. If they stand too far apart for a vertical crop, the
+     shot zooms out just enough to fit both (`keep_both`), still without moving; or
    - a rounded band over a blurred copy of itself (`mode: band`).
 
    Real-life clips fill the screen.
@@ -109,7 +110,7 @@ The title font is Anton (SIL Open Font License, `fonts/OFL.txt`).
 | `src_in` | where in the clip the shot starts (seconds) |
 | `speed` | 1 = normal, 0.5 = slow motion, 0 = freeze frame at `src_in` |
 | `layout` | `band` (gameplay strip over blur) or `full` |
-| `focus` | `"auto"` follows the fighters; `[x, y]` in 0–1 clip coordinates, or keyframes `[[t, x, y], ...]` to pan |
+| `focus` | `"auto"` frames the fighters (once per shot, held still); `[x, y]` in 0–1 clip coordinates, or keyframes `[[t, x, y], ...]` to pan |
 | `zoom` | keyframes `[[t, zoom], ...]` relative to the shot start; 1 = framed to fit |
 | `transition` | how this shot comes in: `cut`, `flash`, `whip`, `pop`, `fade` |
 | `marks` | callouts in 0–1 clip coordinates, `at`/`until` in shot seconds: `{"type":"circle","x":..,"y":..,"r":..}`, `{"type":"arrow","from":[x,y],"to":[x,y]}`, `{"type":"box","x","y","w","h"}`, `{"type":"spotlight","x","y","r","dim":0.6}` |

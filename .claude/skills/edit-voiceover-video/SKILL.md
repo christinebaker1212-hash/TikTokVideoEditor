@@ -38,7 +38,8 @@ downloads the Whisper model.
      on the region discussed, and add `marks` (circle, arrow, box or spotlight) placed on the
      thing named. Get coordinates from the clip sheet frames.
    - Use `speed` 0.5 for "watch this" moments and `speed` 0 to freeze on a key frame.
-   - Gameplay shots default to `"focus": "auto"` (the crop follows the fighters). Replace it
+   - Gameplay shots default to `"focus": "auto"`: one still framing on the fighters per shot.
+     The user dislikes a constantly moving camera, so don't add slow pans or push-ins. Replace it
      with a fixed `[x, y]` plus `zoom` only when a line points at something specific.
    - Check `texts` (titles from `{...}` in the script) for timing and wording.
    - Keep callouts clear of the TikTok UI: the right edge (~12%) and the bottom (~20%) of the
