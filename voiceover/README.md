@@ -19,9 +19,13 @@ This is separate from the Combo Editor (the Rust program in the repository root)
    style's pace, always cutting on a word. It picks the most active stretch of each clip,
    adds slow push-ins, punch-in zooms on `*emphasised*` words, and transitions. The result
    is `work/plan.json`, which can be edited by hand.
-4. **Render**: frames the shots, which are either
-   - gameplay in a rounded band over a blurred copy of itself, or
-   - real-life clips full screen.
+4. **Render**: frames the shots. Landscape gameplay is either
+   - a full-height vertical crop that follows the fighters (the style's `follow`). Each
+     gameplay clip is tracked by camera-compensated motion and colour, as in the Combo
+     Editor, and the crop zooms out just enough to keep both fighters in frame; or
+   - a rounded band over a blurred copy of itself (`mode: band`).
+
+   Real-life clips fill the screen.
 
    It applies the zooms, callouts (circle, arrow, box, spotlight) and transitions (cut,
    flash, whip, pop, fade). Each clip's colour is matched toward the style's look, and then
@@ -58,6 +62,8 @@ That timing is *everything*.
   sentence, and one at the end of a line applies to the sentence before it. `[irl]` or
   `[gameplay]` asks for a kind of clip, and the exact clip file name forces that clip.
 - `*word*` puts a punch-in zoom on that word.
+- `{#1 Ease of use}` shows an on-screen title (bold condensed, outlined) at the start of its
+  sentence, for up to 3 s. A title on the first sentence is the hook and comes out yellow.
 
 ## Commands
 
@@ -89,7 +95,10 @@ analysis.
 It writes `styles/NAME.json` and a contact sheet per reference in `styles/NAME/`.
 Everything it measured is kept under `measured`. Values the measurement can't capture
 (callout colour, corner radius, border, transition mix) can be edited by hand.
-`styles/default.json` documents every field.
+`styles/default.json` documents every field. `styles/main.json` is the house style, built
+from four Street Fighter teaching TikToks and tuned by eye.
+
+The title font is Anton (SIL Open Font License, `fonts/OFL.txt`).
 
 ## plan.json shot fields
 
@@ -100,11 +109,14 @@ Everything it measured is kept under `measured`. Values the measurement can't ca
 | `src_in` | where in the clip the shot starts (seconds) |
 | `speed` | 1 = normal, 0.5 = slow motion, 0 = freeze frame at `src_in` |
 | `layout` | `band` (gameplay strip over blur) or `full` |
-| `focus` | `[x, y]` in 0–1 clip coordinates, or keyframes `[[t, x, y], ...]` to pan |
+| `focus` | `"auto"` follows the fighters; `[x, y]` in 0–1 clip coordinates, or keyframes `[[t, x, y], ...]` to pan |
 | `zoom` | keyframes `[[t, zoom], ...]` relative to the shot start; 1 = framed to fit |
 | `transition` | how this shot comes in: `cut`, `flash`, `whip`, `pop`, `fade` |
 | `marks` | callouts in 0–1 clip coordinates, `at`/`until` in shot seconds: `{"type":"circle","x":..,"y":..,"r":..}`, `{"type":"arrow","from":[x,y],"to":[x,y]}`, `{"type":"box","x","y","w","h"}`, `{"type":"spotlight","x","y","r","dim":0.6}` |
 | `clip_volume_db` | game or clip sound under the voice (`-60` mutes it) |
+
+Titles live in the plan's top-level `texts` list: `{"text", "start", "end", "kind": "hook"|"title", "y"}`
+in timeline seconds.
 
 Use `python -m voedit storyboard my-video` to regenerate `work/storyboard.jpg` after edits.
 

@@ -5,6 +5,7 @@ Script conventions (all optional):
     [boss fight]          a clip hint for the sentence it sits in
     [irl coffee] or [clip: coffee]   same thing
     *word*                emphasis: a punch-in zoom lands on this word
+    {#1 Ease of use}      on-screen title for the sentence it sits in
 Each line is split into sentences; each sentence is a beat.
 """
 
@@ -14,6 +15,7 @@ import re
 import unicodedata
 
 HINT_RE = re.compile(r"\[([^\]]+)\]")
+TITLE_RE = re.compile(r"\{([^}]+)\}")
 SENT_RE = re.compile(r"(?<=[.!?…])[\"')\]]*\s+")
 WORD_STRIP = re.compile(r"[^a-z0-9]+")
 
@@ -59,6 +61,7 @@ def keywords(text: str) -> list[str]:
 def parse_script(text: str) -> list[dict]:
     beats: list[dict] = []
     line_hints: list[str] = []  # hints waiting for the next sentence
+    line_titles: list[str] = []
     for line in text.splitlines():
         line = line.strip()
         if not line or line.startswith("#"):
@@ -69,7 +72,8 @@ def parse_script(text: str) -> list[dict]:
             if not sent:
                 continue
             hints = [h.split(":", 1)[-1].strip() for h in HINT_RE.findall(sent)]
-            spoken = HINT_RE.sub(" ", sent)
+            titles = [t.strip() for t in TITLE_RE.findall(sent) if t.strip()]
+            spoken = TITLE_RE.sub(" ", HINT_RE.sub(" ", sent))
             words, emph = [], []
             in_emph = False
             for raw in spoken.split():
@@ -91,9 +95,11 @@ def parse_script(text: str) -> list[dict]:
                 if len(beats) > beats_before_line:
                     # trailing hint: belongs to the sentence before it on this line
                     beats[-1]["hints"].extend(hints)
+                    beats[-1]["titles"].extend(titles)
                 else:
                     # a hint on its own line applies to the next sentence
                     line_hints.extend(hints)
+                    line_titles.extend(titles)
                 continue
             beats.append({
                 "index": len(beats),
@@ -101,6 +107,7 @@ def parse_script(text: str) -> list[dict]:
                 "words": words,
                 "emphasis": emph,
                 "hints": line_hints + hints,
+                "titles": line_titles + titles,
             })
-            line_hints = []
+            line_hints, line_titles = [], []
     return beats

@@ -13,8 +13,10 @@ import numpy as np
 
 from . import media
 from .audio import build_mix
+from .track import Follow
 
 SRC_CAP = 2560  # longest source side kept when decoding (zoom headroom)
+FONTS_DIR = Path(__file__).resolve().parent.parent / "fonts"
 
 
 def hex_bgr(color: str) -> tuple[int, int, int]:
@@ -67,19 +69,40 @@ def region_for(shot: dict, style: dict, W: int, H: int) -> tuple[int, int, int, 
     return 0, y, W, bh
 
 
-def view_matrix(sw: int, sh: int, rw: int, rh: int, zoom: float, fx: float, fy: float) -> np.ndarray:
-    """Affine mapping source pixels to region pixels (cover fit, zoom, focus point)."""
+def cover_size(sw: float, sh: float, rw: int, rh: int) -> tuple[float, float]:
+    """Source rectangle shown at zoom 1: the largest one of the region's aspect."""
     a = rw / rh
-    if sw / sh > a:
-        vh, vw = sh, sh * a
-    else:
-        vw, vh = sw, sw / a
-    zoom = max(1.0, zoom)
-    vw, vh = vw / zoom, vh / zoom
-    x0 = min(max(fx * sw - vw / 2, 0.0), sw - vw)
-    y0 = min(max(fy * sh - vh / 2, 0.0), sh - vh)
+    return (sh * a, sh) if sw / sh > a else (sw, sw / a)
+
+
+def min_zoom(sw: float, sh: float, rw: int, rh: int) -> float:
+    """Zoom at which the whole source fits inside the region (zoom < 1 shrinks it)."""
+    bw, bh = cover_size(sw, sh, rw, rh)
+    return min(1.0, bw / sw, bh / sh)
+
+
+def view_matrix(sw: int, sh: int, rw: int, rh: int, zoom: float, fx: float, fy: float) -> np.ndarray:
+    """Affine mapping source pixels to region pixels (cover fit, zoom, focus point).
+
+    Below zoom 1 the picture is shrunk (never past fitting the whole source) and
+    centred on the axis where it no longer fills the region.
+    """
+    bw, bh = cover_size(sw, sh, rw, rh)
+    zoom = max(min_zoom(sw, sh, rw, rh), zoom)
+    vw, vh = bw / zoom, bh / zoom
+    x0 = (sw - vw) / 2 if vw >= sw else min(max(fx * sw - vw / 2, 0.0), sw - vw)
+    y0 = (sh - vh) / 2 if vh >= sh else min(max(fy * sh - vh / 2, 0.0), sh - vh)
     s = rw / vw
     return np.array([[s, 0, -x0 * s], [0, s, -y0 * s]], np.float64)
+
+
+def content_rect(M: np.ndarray, sw: int, sh: int, rw: int, rh: int) -> tuple[int, int, int, int]:
+    """Part of the region covered by the source picture: x0, y0, x1, y1."""
+    x0 = int(np.ceil(max(0.0, M[0, 2])))
+    y0 = int(np.ceil(max(0.0, M[1, 2])))
+    x1 = int(np.floor(min(rw, M[0, 0] * sw + M[0, 2])))
+    y1 = int(np.floor(min(rh, M[1, 1] * sh + M[1, 2])))
+    return x0, y0, max(x0, x1), max(y0, y1)
 
 
 @lru_cache(maxsize=16)
@@ -208,6 +231,90 @@ def draw_marks(canvas: np.ndarray, marks: list, t: float, M: np.ndarray, off: tu
                           (int(cx + (xb - cx) * s), int(cy + (yb - cy) * s)), color, th, cv2.LINE_AA)
 
 
+# --------------------------------------------------------------------- titles
+
+@lru_cache(maxsize=64)
+def text_sprite(text: str, kind: str, W: int, cfg_json: str) -> np.ndarray:
+    """Title rendered once as a BGRA image: bold condensed type with an outline."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    cfg = json.loads(cfg_json)
+    font_file = Path(cfg.get("font", "Anton-Regular.ttf"))
+    if not font_file.is_absolute():
+        font_file = FONTS_DIR / font_file
+    size = max(8, int(cfg.get("size", 0.095) * W))
+    font = ImageFont.truetype(str(font_file), size)
+    if cfg.get("uppercase", True):
+        text = text.upper()
+    max_w = cfg.get("max_width", 0.86) * W
+    lines, cur = [], ""
+    for word in text.split():
+        test = f"{cur} {word}".strip()
+        if cur and font.getlength(test) > max_w:
+            lines.append(cur)
+            cur = word
+        else:
+            cur = test
+    lines.append(cur)
+    body = "\n".join(lines)
+    stroke = max(2, int(size * cfg.get("stroke", 0.09)))
+    spacing = int(size * 0.06)
+    probe = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+    bx0, by0, bx1, by1 = probe.multiline_textbbox((0, 0), body, font=font, stroke_width=stroke,
+                                                 align="center", spacing=spacing)
+    bx0, by0, bx1, by1 = math.floor(bx0), math.floor(by0), math.ceil(bx1), math.ceil(by1)
+    pad = stroke + 2
+    img = Image.new("RGBA", (bx1 - bx0 + 2 * pad, by1 - by0 + 2 * pad), (0, 0, 0, 0))
+    color = cfg.get("hook_color", "#FFE14D") if kind == "hook" else cfg.get("color", "#FFFFFF")
+    ImageDraw.Draw(img).multiline_text((pad - bx0, pad - by0), body, font=font, fill=color,
+                                       stroke_width=stroke, stroke_fill=cfg.get("stroke_color", "#000000"),
+                                       align="center", spacing=spacing)
+    return np.array(img)[..., [2, 1, 0, 3]].copy()
+
+
+def blend_sprite(canvas: np.ndarray, sprite: np.ndarray, cx: float, cy: float, scale: float,
+                 alpha: float) -> None:
+    if alpha <= 0.01 or scale <= 0.05:
+        return
+    if abs(scale - 1) > 0.01:
+        h, w = sprite.shape[:2]
+        sprite = cv2.resize(sprite, (max(1, int(w * scale)), max(1, int(h * scale))),
+                            interpolation=cv2.INTER_LINEAR)
+    h, w = sprite.shape[:2]
+    H, W = canvas.shape[:2]
+    x0, y0 = int(round(cx - w / 2)), int(round(cy - h / 2))
+    sx0, sy0 = max(0, -x0), max(0, -y0)
+    x0c, y0c = max(0, x0), max(0, y0)
+    x1c, y1c = min(W, x0 + w), min(H, y0 + h)
+    if x1c <= x0c or y1c <= y0c:
+        return
+    part = sprite[sy0:sy0 + (y1c - y0c), sx0:sx0 + (x1c - x0c)]
+    a = part[..., 3:4].astype(np.float32) / 255 * alpha
+    dst = canvas[y0c:y1c, x0c:x1c]
+    dst[:] = (dst.astype(np.float32) * (1 - a) + part[..., :3].astype(np.float32) * a).astype(np.uint8)
+
+
+def draw_texts(canvas: np.ndarray, texts: list, t: float, style: dict) -> np.ndarray:
+    cfg = style.get("titles", {})
+    cfg_json = json.dumps(cfg, sort_keys=True)
+    H, W = canvas.shape[:2]
+    pop = cfg.get("pop_time", 0.15)
+    for tx in texts:
+        if not (tx["start"] <= t < tx["end"]):
+            continue
+        sprite = text_sprite(tx["text"], tx.get("kind", "title"), W, cfg_json)
+        p = (t - tx["start"]) / pop if pop > 0 else 1.0
+        if p < 1:  # pop in with a little overshoot
+            c1, c3 = 1.70158, 2.70158
+            e = 1 + c3 * (p - 1) ** 3 + c1 * (p - 1) ** 2
+            scale, alpha = 0.6 + 0.4 * e, min(1.0, p * 2)
+        else:
+            scale, alpha = 1.0, 1.0
+        alpha *= min(1.0, (tx["end"] - t) / 0.08)
+        blend_sprite(canvas, sprite, W / 2, tx.get("y", cfg.get("y", 0.38)) * H, scale, alpha)
+    return canvas
+
+
 # --------------------------------------------------------------------- transitions
 
 def whip(img: np.ndarray, frac: float, direction: int) -> np.ndarray:
@@ -302,6 +409,37 @@ class Compositor:
     def __init__(self, style: dict, W: int, H: int, clips: dict):
         self.style, self.W, self.H, self.clips = style, W, H, clips
         self.scale = W / 1080
+        self._follow: dict = {}
+
+    def follow(self, clip: dict):
+        if clip["id"] not in self._follow:
+            tr = clip.get("track")
+            lay = self.style["layout"].get("gameplay", {})
+            self._follow[clip["id"]] = Follow(tr, lay.get("follow_smoothing", 0.35)) if tr else None
+        return self._follow[clip["id"]]
+
+    def camera(self, shot: dict, clip: dict, t: float, sw: int, sh: int, rw: int, rh: int,
+               extra_zoom: float) -> tuple[float, float, float]:
+        """zoom, focus x, focus y for this frame of the shot."""
+        zoom = interp_keys(shot.get("zoom") or [[0, 1.0]], t)[0] * extra_zoom
+        focus = shot.get("focus")
+        fol = self.follow(clip) if focus == "auto" else None
+        if fol is None:
+            fx, fy = interp_keys(focus_keys(None if focus == "auto" else focus), t)
+            return zoom, fx, fy
+        speed = float(shot.get("speed", 1.0))
+        ts = shot["src_in"] + (t * speed if speed > 0 else 0.0)
+        cx, cy, left, right = fol.at(ts)
+        lay = self.style["layout"].get("gameplay", {})
+        margin = lay.get("follow_margin", 0.04)
+        bw, _ = cover_size(sw, sh, rw, rh)
+        if lay.get("keep_both", True):
+            fit = bw / max(1.0, (right - left + 2 * margin) * sw)
+            zoom *= max(min_zoom(sw, sh, rw, rh), min(1.0, fit))
+            half = min(bw / max(zoom, 1e-6), sw) / 2 / sw
+            lo, hi = right + margin - half, left - margin + half
+            cx = min(max(cx, lo), hi) if lo <= hi else (left + right) / 2
+        return zoom, cx, cy
 
     def frame(self, src: np.ndarray, shot: dict, t: float, extra_zoom: float = 1.0) -> np.ndarray:
         W, H, style = self.W, self.H, self.style
@@ -309,8 +447,7 @@ class Compositor:
         gains = clip_gains(clip, style)
         sh, sw = src.shape[:2]
         x, y, rw, rh = region_for(shot, style, W, H)
-        zoom = interp_keys(shot.get("zoom") or [[0, 1.0]], t)[0] * extra_zoom
-        fx, fy = interp_keys(focus_keys(shot.get("focus")), t)
+        zoom, fx, fy = self.camera(shot, clip, t, sw, sh, rw, rh, extra_zoom)
         M = view_matrix(sw, sh, rw, rh, zoom, fx, fy)
 
         img = src
@@ -324,9 +461,15 @@ class Compositor:
             M2 = M
         content = cv2.warpAffine(img, M2, (rw, rh), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         content = apply_gains(content, gains)
+        cx0, cy0, cx1, cy1 = content_rect(M, sw, sh, rw, rh)
+        partial = (cx0, cy0, cx1, cy1) != (0, 0, rw, rh)
 
         if (rw, rh) == (W, H):
-            canvas = content
+            if partial:  # zoomed out: the picture no longer fills the frame
+                canvas = self.background(src, shot, gains)
+                canvas[cy0:cy1, cx0:cx1] = content[cy0:cy1, cx0:cx1]
+            else:
+                canvas = content
         else:
             canvas = self.background(src, shot, gains)
             lay = style["layout"].get(shot.get("kind"), {})
@@ -407,6 +550,7 @@ def render(project: Path, style: dict, preview: bool = False, out: Path | None =
     if preview:
         W, H = W // 2 // 2 * 2, H // 2 // 2 * 2
     shots = normalise_shots(plan)
+    texts = plan.get("texts", [])
     duration = plan["duration"]
     total = int(round(duration * fps))
     work = project / "work"
@@ -449,6 +593,8 @@ def render(project: Path, style: dict, preview: bool = False, out: Path | None =
                 back = n - 1 - k
                 if back < len(out_fx):
                     img = apply_fx(img, out_fx[len(out_fx) - 1 - back], -d_out)
+                if texts:
+                    img = draw_texts(np.ascontiguousarray(img), texts, shot["start"] + t, style)
                 writer.write(img)
                 frame_no += 1
             src.close()
@@ -484,7 +630,8 @@ def storyboard(project: Path, style: dict, out: Path | None = None) -> Path:
             src = media.grab_frame(project / clip["path"], min(t, max(0.0, clip["duration"] - 0.1)), size)
         if src is None:
             continue
-        img = comp.frame(src, s, mid)
+        img = draw_texts(np.ascontiguousarray(comp.frame(src, s, mid)), plan.get("texts", []),
+                         s["start"] + mid, style)
         label = f"#{s['id']} {s['start']:.1f}s {s['clip']}: {s['text']}"
         frames.append((label, img))
     out = out or project / "work" / "storyboard.jpg"

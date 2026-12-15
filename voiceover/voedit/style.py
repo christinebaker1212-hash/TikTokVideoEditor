@@ -90,6 +90,8 @@ def _band_profile(frames: list[np.ndarray]) -> dict:
             bg_dark.append(float(outside.mean()) < 22 if outside.size else False)
     if not frames or found < 0.5 * len(frames):
         return {"band": False}
+    if np.std(tops) > 0.04 or np.std(bots) > 0.04:  # a real band layout does not move
+        return {"band": False}
     top, bot = float(np.median(tops)), float(np.median(bots))
     return {"band": True, "band_height": round(bot - top, 3), "band_y": round((top + bot) / 2, 3),
             "background": "black" if np.mean(bg_dark) > 0.5 else "blur"}
@@ -216,8 +218,7 @@ def speech_pacing(path: Path, log=print) -> dict:
     span = words[-1]["end"] - words[0]["start"]
     return {"words": len(words), "wpm": round(60 * len(words) / max(span, 1e-3)),
             "pause_p75": round(float(np.percentile(gaps, 75)), 3),
-            "pause_p95": round(float(np.percentile(gaps, 95)), 3),
-            "text": " ".join(w["text"] for w in words)[:400]}
+            "pause_p95": round(float(np.percentile(gaps, 95)), 3)}
 
 
 def build_style(name: str, analyses: list[dict]) -> dict:

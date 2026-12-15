@@ -198,6 +198,7 @@ def transcribe_project(project: Path, style: dict, force: bool = False, model_si
     for b in beats:
         bw = [w for w in words if w["beat"] == b["index"]]
         out_beats.append({"index": b["index"], "text": b["text"], "hints": b["hints"],
+                          "titles": b.get("titles", []),
                           "start": bw[0]["start"], "end": bw[-1]["end"],
                           "emphasis": [w["start"] for w in bw if w["emph"]]})
     result = {

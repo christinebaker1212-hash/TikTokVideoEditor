@@ -26,7 +26,9 @@ downloads the Whisper model.
 ## Editing a project
 1. Check the inputs: a narration file, `script.txt` (exactly what was read), `clips/`. Real-life
    clips go in `clips/irl/` or should have "irl" in the name.
-2. `python -m voedit prep PROJECT --style NAME`. If the script match is under ~85%, tell the user
+2. `python -m voedit prep PROJECT --style main` (`main` is the user's house style). For a
+   Drive folder link, download it with `gdown --folder URL -O <new empty dir>`, after
+   `pip install gdown`. If the script match is under ~85%, tell the user
    which lines differ before going on.
 3. Review the automatic edit like an editor. Don't ship it unreviewed:
    - Read `work/plan.txt`, `work/storyboard.jpg` and the clip sheets in `work/sheets/`.
@@ -36,6 +38,9 @@ downloads the Whisper model.
      on the region discussed, and add `marks` (circle, arrow, box or spotlight) placed on the
      thing named. Get coordinates from the clip sheet frames.
    - Use `speed` 0.5 for "watch this" moments and `speed` 0 to freeze on a key frame.
+   - Gameplay shots default to `"focus": "auto"` (the crop follows the fighters). Replace it
+     with a fixed `[x, y]` plus `zoom` only when a line points at something specific.
+   - Check `texts` (titles from `{...}` in the script) for timing and wording.
    - Keep callouts clear of the TikTok UI: the right edge (~12%) and the bottom (~20%) of the
      frame.
 4. `python -m voedit storyboard PROJECT` and look again. Then `render PROJECT --preview`, grab

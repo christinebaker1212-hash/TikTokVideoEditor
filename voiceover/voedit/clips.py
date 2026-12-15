@@ -10,6 +10,7 @@ import numpy as np
 
 from . import media
 from .script import keywords
+from .track import track_clip
 
 IRL_WORDS = {"irl", "real", "reallife", "cam", "camera", "phone", "selfie", "broll", "vlog",
              "face", "facecam", "me", "outside", "street", "life"}
@@ -29,6 +30,11 @@ def clip_kind(rel: Path, info: dict, tokens: list[str]) -> str:
     if info["height"] > info["width"]:
         return "irl"
     return "gameplay"
+
+
+def needs_track(clip: dict) -> bool:
+    """Landscape gameplay video gets an action track for the vertical crop."""
+    return clip["kind"] == "gameplay" and not clip.get("image") and clip["width"] > clip["height"]
 
 
 def analyse_clip(path: Path, info: dict) -> dict:
@@ -136,6 +142,9 @@ def catalog_project(project: Path, force: bool = False, log=print) -> dict:
         key = {"size": stat.st_size, "mtime": stat.st_mtime}
         prev = old.get(str(rel))
         if prev and prev.get("key") == key:
+            if needs_track(prev) and "track" not in prev:
+                prev["track"] = track_clip(p, {"width": prev["width"], "height": prev["height"],
+                                               "duration": prev["duration"]})
             clips.append(prev)
             used_ids.add(prev["id"])
             continue
@@ -166,6 +175,8 @@ def catalog_project(project: Path, force: bool = False, log=print) -> dict:
             "has_audio": info.get("has_audio", False),
             "activity_step": ACTIVITY_STEP, **stats,
         }
+        if needs_track(entry):
+            entry["track"] = track_clip(p, info)
         clips.append(entry)
         make_clip_sheet(project, entry, sheets / f"{cid}.jpg")
         log(f"  clip {cid}: {entry['kind']}, {entry['width']}x{entry['height']}, "

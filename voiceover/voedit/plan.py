@@ -210,6 +210,9 @@ def build_plan(transcript: dict, catalog: dict, style: dict, seed: int = 7) -> d
             mode = layout.get("mode", "full")
             if clip["height"] > clip["width"]:
                 mode = "full"
+            focus = [0.5, 0.5]
+            if clip.get("track") and layout.get("follow", False):
+                focus = "auto"
             z0 = 1.0
             if continuing and prev is not None:
                 z0 = 1.0 if prev["zoom"][0][1] > 1.05 else motion.get("split_zoom", 1.22)
@@ -232,7 +235,7 @@ def build_plan(transcript: dict, catalog: dict, style: dict, seed: int = 7) -> d
                                              < pos + length - 1e-6),
                 "clip": clip["id"], "kind": clip["kind"],
                 "src_in": round(src_in, 3), "src_len": src_len, "speed": speed,
-                "layout": mode, "focus": [0.5, 0.5],
+                "layout": mode, "focus": focus,
                 "zoom": zoom_keys(length, z0, push, emph, style),
                 "transition": transition,
                 "clip_volume_db": style["audio"]["clip_volume_db"].get(clip["kind"], -22),
@@ -245,8 +248,18 @@ def build_plan(transcript: dict, catalog: dict, style: dict, seed: int = 7) -> d
             pos = round(pos + length, 6)
             first_in_beat = False
 
+    tcfg = style.get("titles", {})
+    texts = []
+    for bi, b in enumerate(beats):
+        for k, title in enumerate(b.get("titles", [])):
+            t0 = starts[bi]
+            t1 = min(ends[bi], t0 + tcfg.get("max_duration", 3.0))
+            texts.append({"text": title, "start": round(t0, 4), "end": round(max(t1, t0 + 1.0), 4),
+                          "kind": "hook" if bi == 0 and k == 0 else "title"})
+
     return {
         "version": 1,
+        "texts": texts,
         "style": style.get("name", "default"),
         "fps": fps,
         "resolution": style["resolution"],
